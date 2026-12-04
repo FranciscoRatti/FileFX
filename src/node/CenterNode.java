@@ -45,35 +45,12 @@ public class CenterNode extends HBox {
     name = file.getName();
     extension = name.contains(".") && !isDirectory ? name.substring(name.lastIndexOf('.') + 1) : null;
 
-    String colorText;
-    if (file.canRead()) {
-      icon = iconsExtension.getProperty("." + extension);
-      if (icon == null)
-        icon = iconsMime.getProperty(fileProperties.getMimeType());
-      if (icon == null)
-        icon = iconsMime.getProperty("unknow");
-
-      colorText = colorsExtension.getProperty("." + extension);
-      if (colorText == null)
-        colorText = colorsMime.getProperty(fileProperties.getMimeType());
-      if (colorText == null)
-        colorText = colorsMime.getProperty("unknow");
-    } else {
-      icon = iconsMime.getProperty("lock");
-      colorText = colorsMime.getProperty("lock");
-    }
-
     // Nodo
     nameLabel = new Label(name);
     nameLabel.setId("CenterNode_name");
     nameLabel.setMaxWidth(Double.MAX_VALUE);
     setHgrow(nameLabel, Priority.ALWAYS);
     getChildren().add(nameLabel);
-
-    // Icono
-    setIcon(icon, Color.valueOf(colorText));
-    colorRGB = new double[] { color.getRed() * 255, color.getGreen() * 255, color.getBlue() * 255 };
-    setColor(nameLabel);
 
     // Eventos
     if (!selectable)
@@ -259,6 +236,10 @@ public class CenterNode extends HBox {
     nameLabel.setGraphic(iconLabel);
   }
 
+  public void setIcon(IconDTO icon) {
+    setIcon(icon.icon, icon.color);
+  }
+
   public void setColor(Label label) {
     if (isDirectory) {
       if (FILL_TEXT_DIR_LIKE_ICON)
@@ -318,5 +299,9 @@ public class CenterNode extends HBox {
     setColor(column);
     getChildren().add(column);
     columns.add(column);
+  }
+
+  // DTO
+  public static record IconDTO(String icon, Color color) {
   }
 }

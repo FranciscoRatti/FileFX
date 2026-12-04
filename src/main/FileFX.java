@@ -8,6 +8,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
+import node.CenterNode;
 import panel.MainPane;
 import scene.Scene;
 import stage.*;
@@ -29,6 +30,9 @@ public class FileFX extends javafx.application.Application {
   public static Properties iconsExtension;
   public static Properties colorsMime;
   public static Properties colorsExtension;
+
+  public static CenterNode.IconDTO DIR_ICON;
+  public static CenterNode.IconDTO LOCK_ICON;
 
   public static Font nerdFont;
   public static String path = "";
@@ -450,6 +454,11 @@ public class FileFX extends javafx.application.Application {
       colorsMime.put("part", "white");
       colorsMime.put("inode/directory", "#ffe066");
     }
+
+    DIR_ICON = new CenterNode.IconDTO(iconsMime.getProperty("inode/directory"),
+        Color.valueOf(colorsMime.getProperty("inode/directory")));
+    LOCK_ICON = new CenterNode.IconDTO(iconsMime.getProperty("lock"),
+        Color.valueOf(colorsMime.getProperty("lock")));
 
     printInfo("Cargando panel principal");
     mainPane = new MainPane();

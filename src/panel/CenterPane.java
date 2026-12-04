@@ -6,7 +6,9 @@ import static main.FileFX.IS_DIRECTORY_FIRST;
 import static main.FileFX.SHOW_HIDDEN;
 import static main.FileFX.SHOW_PARENT;
 import static main.FileFX.SHOW_THIS;
+import static main.FileFX.colorsExtension;
 import static main.FileFX.colorsMime;
+import static main.FileFX.iconsExtension;
 import static main.FileFX.iconsMime;
 import static main.FileFX.initValues;
 import static main.FileFX.mainPane;
@@ -25,10 +27,10 @@ import static main.Lib.permissionsStage;
 import static main.Lib.printErrorAndShow;
 import static main.Lib.printExecute;
 import static main.Lib.printInfo;
+import static main.Lib.updateBottom;
 import static main.Lib.updateCenter;
 import static main.Lib.updateRight;
 import static main.Lib.updateTop;
-import static main.Lib.updateBottom;
 import static panel.MainPane.addShowing;
 import static panel.MainPane.centerPane;
 
@@ -37,6 +39,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -53,6 +56,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.TransferMode;
 import javafx.scene.paint.Color;
 import javafx.stage.Window;
+import main.FileFX;
 import main.Lib;
 import main.Lib.ORDER;
 import node.CenterNode;
@@ -204,6 +208,7 @@ public class CenterPane extends ListView<CenterNode> {
     // Crear nodos
     if (content != null) {
 
+      // Obtener archivos
       Stream<File> streamFile = Arrays.stream(content);
       if (!SHOW_HIDDEN)
         streamFile = streamFile.filter(file -> !file.getName().startsWith("."));
@@ -212,22 +217,20 @@ public class CenterPane extends ListView<CenterNode> {
 
       Stream<FileProperties> streamFileProperties = streamFile.map(file -> new FileProperties(file));
 
+      // Ordenar
       ORDER order = DEFAULT_ORDER;
-      if (BottomPane.ACTUAL_ORDER != null) {
-        BottomPane.ACTUAL_ORDER = null;
-        for (String[] customOrder : CUSTOM_ORDER) {
-          if (path.equals(
-              customOrder[0].charAt(0) == '~' ? HOME + (customOrder[0].substring(1))
-                  : customOrder[0].startsWith("trash") ? Lib.TRASH_PATH + "files" + (customOrder[0].substring(5))
-                      : customOrder[0])) {
-            order = ORDER.valueOf(customOrder[1]);
-            BottomPane.ACTUAL_ORDER = order;
-            break;
-          }
+      BottomPane.ACTUAL_ORDER = null;
+      for (String[] customOrder : CUSTOM_ORDER) {
+        if (path.equals(
+            customOrder[0].charAt(0) == '~' ? HOME + (customOrder[0].substring(1))
+                : customOrder[0].startsWith("trash") ? Lib.TRASH_PATH + "files" + (customOrder[0].substring(5))
+                    : customOrder[0])) {
+          order = ORDER.valueOf(customOrder[1]);
+          BottomPane.ACTUAL_ORDER = order;
+          break;
         }
       }
 
-      // Ordenar
       switch (order) {
         case DATE -> streamFileProperties = streamFileProperties.sorted(compareByDate.reversed());
         case SIZE -> streamFileProperties = streamFileProperties.sorted(compareBySize);
@@ -235,13 +238,73 @@ public class CenterPane extends ListView<CenterNode> {
         default -> streamFileProperties = streamFileProperties.sorted(compareByName);
       }
 
+      // Crear nodos
       streamFileProperties.forEach(file -> {
         CenterNode centerNode = new CenterNode(file, true);
-        if (file.isDirectory())
+
+        if (file.isDirectory()) {
           directoriesList.add(centerNode);
-        else
+
+          if (!file.canRead())
+            centerNode.setIcon(FileFX.LOCK_ICON);
+          else
+            centerNode.setIcon(FileFX.DIR_ICON);
+          centerNode.setColor(centerNode.nameLabel);
+        } else {
           filesList.add(centerNode);
+        }
       });
+
+      // Cargar tipo mime
+      List<String> command = new LinkedList<>();
+      command.add("file");
+      command.add("--mime-type");
+      command.add("-b");
+
+      for (CenterNode node : filesList) {
+        command.add(node.getFileProperties().getAbsolutePath());
+      }
+
+      try {
+        Process process = new ProcessBuilder(command).start();
+        if (process.waitFor() != 0) {
+          System.out.println(new String(process.getErrorStream().readAllBytes()));
+        } else {
+          String input = new String(process.getInputStream().readAllBytes());
+          Iterator<CenterNode> filesIterator = filesList.iterator();
+
+          input.lines().forEach(line -> {
+            CenterNode node = filesIterator.next();
+            node.getFileProperties().setMimeType(line);
+          });
+        }
+      } catch (Exception e) {
+        e.printStackTrace();
+      }
+
+      // Cargando iconos
+      for (CenterNode node : filesList) {
+        FileProperties file = node.getFileProperties();
+
+        if (!file.canRead())
+          node.setIcon(FileFX.LOCK_ICON);
+        else {
+          String icon = iconsExtension.getProperty("." + node.getExtension());
+          if (icon == null)
+            icon = iconsMime.getProperty(file.getMimeType());
+          if (icon == null)
+            icon = iconsMime.getProperty("unknow");
+
+          String colorText = colorsExtension.getProperty("." + node.getExtension());
+          if (colorText == null)
+            colorText = colorsMime.getProperty(file.getMimeType());
+          if (colorText == null)
+            colorText = colorsMime.getProperty("unknow");
+
+          node.setIcon(icon, Color.valueOf(colorText));
+        }
+        node.setColor(node.nameLabel);
+      }
     }
 
     if (SHOW_PARENT) {
